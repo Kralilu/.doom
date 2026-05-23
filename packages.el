@@ -54,13 +54,31 @@
 ;; (unpin! t)
 
 ;; Agent Shell - GitHub Copilot agent integration
-(package! agent-shell)
-
+(package! agent-shell :recipe (:host github :repo "xenodium/agent-shell" :branch "main"
+                               :files("*.el")))
+(package! buffer-move)
 (use-package emacs-color-theme-solarized
   :vc (:url "https://github.com/sellout/emacs-color-theme-solarized.git"
-	    :branch "master")
+       :branch "master")
   :config
   (add-to-list 'custom-theme-load-path
 	       "~/.emacs.d/elpa/emacs-color-theme-solarized"))
 
 (package! evil-escape)
+
+(package! consult-gh)
+(package! pr-review)
+(package! consult-gh-embark)
+(package! consult-gh-forge)
+(package! consult-gh-with-pr-review)
+(package! code-review
+  :recipe (:host github
+           :repo "phelrine/code-review"
+           :branch "fix/closql-update"
+           ;; code-review ships GraphQL queries in a subdir, make sure they’re installed
+           :files ("*.el" "graphql" "code-review-pkg.el"))
+  :pin "97dae6fca12d49833dcbe865460021151520c10b")
+
+(package! dap-mode)
+(package! lazy-ruff)
+(package! flymake-ruff)

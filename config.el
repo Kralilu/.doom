@@ -33,13 +33,6 @@
 ;; available. You can either set `doom-theme' or manually load a theme with the
 ;; `load-theme' function. This is the default:
 (setq doom-theme 'doom-solarized-dark) ;; previously doom-one
-(defvar my-preferred-font-size 11)
-(setq! doom-font (font-spec :family "Comic Mono" :weight 'normal :size my-preferred-font-size)
-       doom-variable-pitch-font (font-spec :family "Comic Mono" :weight 'normal :size my-preferred-font-size)
-       doom-big-font (font-spec :family "Comic Mono" :weight 'normal :size 50))
-(setq! doom-unicode-font (font-spec :family "MesloLGS NF" :weight 'bold))
-
-(set-fontset-font "fontset-default" '(#xf000 . #xf23a) "all-the-icons")
 
 ;; This determines the style of line numbers in effect. If set to `nil', line
 ;; numbers are disabled. For relative line numbers, set this to `relative'.
@@ -126,10 +119,12 @@
       :desc "Show documentation" "c d" #'lsp-ui-doc-glance)
 
 ;;; Keybindings for cycling through LSP/flycheck errors
-(map! :leader
-      :desc "Next error" "l ]" #'flycheck-next-error
-      :desc "Previous error" "l [" #'flycheck-previous-error
-      :desc "List errors" "l l" #'flycheck-list-errors)
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; (map! :leader                                                ;;
+;;       :desc "Next error" "l ]" #'flycheck-next-error         ;;
+;;       :desc "Previous error" "l [" #'flycheck-previous-error ;;
+;;       :desc "List errors" "l l" #'flycheck-list-errors)      ;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (require 'evil-escape)
 (setq-default evil-escape-key-sequence "jj")
@@ -171,6 +166,221 @@
 (map! :leader
       :prefix ("v" . "view/toggle")
       :desc "Toggle vterm" "v" #'+vterm/toggle
-      :desc "Toggle magit sidebar" "m" #'my/toggle-magit-sidebar
-      :desc "Toggle treemacs" "t" #'treemacs
-      :desc "Toggle agent-shell sidebar" "a" #'my/toggle-agent-shell-sidebar)
+      :desc "Toggle treemacs" "t" #'treemacs)
+
+
+;; evil
+
+(defun my-evilem-motion-previous-line ()
+  (interactive)
+  (better-jumper-set-jump)
+  (evilem-motion-previous-line))
+
+(defun my-evilem-motion-next-line ()
+  (interactive)
+  (better-jumper-set-jump)
+  (evilem-motion-next-line))
+
+(map! :n "g s k" 'my-evilem-motion-previous-line
+      :n "g s j" 'my-evilem-motion-next-line)
+
+;; buffermove
+(use-package! buffer-move
+  :bind (("H-K" . buf-move-up)
+         ("H-J" . buf-move-down)
+         ("H-H" . buf-move-left)
+         ("H-L" . buf-move-right)))
+
+(after! magit
+  (setq transient-display-buffer-action '(display-buffer-in-side-window (side . bottom))))
+
+(after! pr-review
+  (map! :map pr-review-mode-map
+        "M-RET" #'magit-diff-visit-worktree-file-other-window))
+(setq auth-sources '("~/.authinfo.gpg" "~/.authinfo"))
+
+(use-package! consult-gh
+  :after consult
+  :custom
+  (consult-gh-default-clone-directory "~/source")
+  (consult-gh-show-preview t)
+  (consult-gh-preview-key "C-o")
+  (consult-gh-repo-action #'consult-gh--repo-browse-files-action)
+  (consult-gh-large-file-warning-threshold 2500000)
+  (consult-gh-confirm-name-before-fork nil)
+  (consult-gh-confirm-before-clone t)
+  (consult-gh-notifications-show-unread-only nil)
+  (consult-gh-default-interactive-command #'consult-gh-transient)
+  (consult-gh-prioritize-local-folder nil)
+  (consult-gh-group-dashboard-by :reason)
+  (consult-gh-repo-preview-major-mode nil)
+  (consult-gh-preview-major-mode 'org-mode)
+  :config
+  (require 'consult-gh-transient)
+  (consult-gh-enable-default-keybindings)
+  (consult-gh-with-pr-review-mode +1))
+
+;; Install `consult-gh-embark' for embark actions
+(use-package! consult-gh-embark
+  :config
+  (consult-gh-embark-mode +1))
+
+
+;; Install `consult-gh-forge' for forge actions
+(use-package! consult-gh-forge
+  :config
+  (consult-gh-forge-mode +1)
+  (setq consult-gh-forge-timeout-seconds 20))
+
+
+(use-package! code-review
+  :config
+  (map! :map code-review-mode-map
+        "M-RET" #'magit-diff-visit-worktree-file-other-window)
+  (setq code-review-auth-login-marker 'forge)
+  (add-hook 'code-review-mode-hook #'emojify-mode))
+
+;; window-rules
+
+(setq switch-to-buffer-obey-display-actions t)
+(setq-default switch-to-buffer-in-dedicated-window 'pop)
+
+(setq
+ display-buffer-alist
+ `(
+   ("\\*Buffer List\\*"
+    (display-buffer-reuse-window display-buffer-in-side-window)
+    (side . top) (slot . 1) (preserve-size . (nil . t)) (window-height . 0.15) (dedicated . side))
+
+   ("\\*\\(?:Tag List\\)\\*\\|^*julia" display-buffer-in-side-window
+    (side . right) (slot . 0) (window-width . 0.2) (dedicated . side)
+    (preserve-size . (t . nil)))
+
+   ("^\\*magit:\\|^magit-diff" display-buffer-in-side-window
+    (side . left) (slot . 3) (window-width . 0.2) (dedicated . side)
+    (preserve-size . (t . nil)))
+
+   ("COMMIT_EDITMSG" display-buffer-in-side-window
+    (side . left) (slot . 2) (window-width . 0.2) (dedicated . side)
+    (preserve-size . (t . nil)))
+   ("\\*\\(?:help\\|grep\\|Completions\\|org-python-session\\|Python\\)\\*\\|^*leetcode\\|^*compilation\\|^*Flutter\\|^*pytest\\|^*docker-build-output\\|^*ein\\|^*MATLAB\\|^* docker container" display-buffer-in-side-window
+    (side . top) (slot . 4) (preserve-size . (t . nil)) (window-height . 0.15) (dedicated . side))
+
+   ;;("\\*\\(?:shell\\|vterm\\)\\*" display-buffer-in-side-window
+   ;;(side . top) (slot . 5) (preserve-size . (nil . t)) (window-height . 0.15) (dedicated . side))
+
+   )
+ )
+
+(map! :leader "w x" #'window-toggle-side-windows)
+
+(add-hook 'ediff-before-setup-hook (lambda () (select-frame (make-frame))))
+
+;;
+;; Python
+;; ---------------------------------------
+;; GLOBAL KEYBINDINGS (use only once)
+;; ---------------------------------------
+;; Normal mode 'g' keys:
+;; (map! :n "g d" #'my-lsp-find-definition
+;;       :n "g D" #'my-lsp-find-declaration
+;;       :n "g r" #'my-lsp-find-references
+;;       :n "g i" #'my-lsp-find-implementations)
+
+;; (map! :leader
+;;       "c r" #'my-lsp-rename
+;;       "c a" #'my-lsp-code-actions
+;;       "c d" #'my-lsp-describe-thing-at-point
+;;       "c r" #'my-lsp-rename
+;;       "c x" #'my-lsp-show-project-diagnostics)
+
+;; ruff
+(use-package lazy-ruff
+  :defer t
+  :hook (python-mode . lazy-ruff-mode)
+  :config
+  (after! python
+    (map! :map python-mode-map
+          "C-c f" 'lazy-ruff-lint-format-buffer)
+    )
+  (defun lazy-ruff-lint-format-buffer ()
+    "Format the current Python buffer using ruff before saving."
+    (interactive)
+    (unless (derived-mode-p 'python-mode 'python-base-mode)
+      (user-error "Only python buffers can be linted with ruff"))
+    (let ((temp-file (make-temp-file "ruff-tmp" nil ".py")))
+      ;; Write buffer to temporary file, format it, and replace buffer contents.
+      (write-region nil nil temp-file)
+      (lazy-ruff-run-commands temp-file
+                              (eq lazy-ruff-only-format-buffer t)
+                              (eq lazy-ruff-only-check-buffer t))
+
+      (let ((tmp-buf (generate-new-buffer " *temp*")))
+        (with-current-buffer tmp-buf (insert-file-contents temp-file))
+        (replace-buffer-contents tmp-buf)
+        (kill-buffer tmp-buf))
+      ;; Clean up temporary file.
+      (delete-file temp-file)
+      )
+    )
+  )
+
+;;; Python LSP Configuration
+;;; ========================================
+;;; Configure Python LSP with pyright for intelligent code completion,
+;;; type checking, and code navigation.
+
+;; (after! lsp-pyright
+;;   Use pyright as the primary Python LSP server
+;;   (setq lsp-pyright-auto-import-completions t
+;;         lsp-pyright-auto-search-paths t
+;;         lsp-pyright-use-library-code-for-types t
+;;         lsp-pyright-diagnostic-mode "workspace"
+;;         lsp-pyright-typechecking-mode "basic"  options: "off", "basic", "strict"
+;;         lsp-pyright-multi-root t
+;;         lsp-pyright-venv-path "~/.virtualenvs"))  Adjust to your virtualenv location
+
+;; (after! python
+;;   ;; Python-specific LSP settings
+;;   (setq lsp-pylsp-plugins-pylint-enabled nil  ; Disable pylint if using ruff
+;;         lsp-pylsp-plugins-flake8-enabled nil  ; Disable flake8 if using ruff
+;;         lsp-pylsp-plugins-pycodestyle-enabled nil
+;;         lsp-pylsp-plugins-mccabe-enabled nil
+;;         lsp-pylsp-plugins-pyflakes-enabled nil
+;;         lsp-pylsp-plugins-autopep8-enabled nil
+;;         lsp-pylsp-plugins-yapf-enabled nil)
+
+;; Python interpreter settings
+(setq python-shell-interpreter "python3"
+      python-indent-guess-indent-offset-verbose nil)
+
+;; Enable LSP automatically in python-mode
+(add-hook 'python-mode-hook #'lsp-deferred)
+
+;; Enable which-function-mode to show current function in modeline
+(add-hook 'python-mode-hook #'which-function-mode)
+
+;; Python-specific keybindings
+;; (map! :map python-mode-map
+;;       :localleader
+;;       :desc "Format buffer with ruff" "f" #'lazy-ruff-lint-format-buffer
+;;       :desc "Execute buffer/region" "e" #'python-shell-send-buffer
+;;       :desc "Execute region" "r" #'python-shell-send-region
+;;       :desc "Execute function" "d" #'python-shell-send-defun
+;;       :desc "Start Python REPL" "p" #'run-python
+;;       :desc "Sort imports" "i" #'lsp-organize-imports))
+
+;;; Enhanced completion with corfu for Python
+;; (after! corfu
+;;   (setq corfu-auto t                  ; Enable auto completion
+;;         corfu-auto-delay 0.1          ; Faster completion popup
+;;         corfu-auto-prefix 2           ; Minimum prefix length
+;;         corfu-cycle t                 ; Enable cycling through candidates
+;;         corfu-preselect 'prompt))     ; Preselect first candidate
+
+;;; LSP performance tuning for Python projects
+;; (after! lsp-mode
+;;   (setq lsp-idle-delay 0.5              ; Delay before updating LSP info
+;;         lsp-log-io nil                  ; Disable logging for performance
+;;         lsp-enable-file-watchers t      ; Watch file changes
+;;         lsp-file-watch-threshold 5000)) ; Increase file watch limit
